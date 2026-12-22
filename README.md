@@ -93,6 +93,10 @@ npx ts-node test/engine.test.ts
 
 All core state transitions and x402 payment handshakes are fully covered with deterministic assertions.
 
+### Edge-case coverage
+* A zero `settlementThreshold` is rejected during `initialize()` so an unconfigured vault can never accept underpaid x402 receipts.
+* Receipts whose declared amount is below the configured threshold fail verification with a descriptive error rather than silently settling.
+
 ---
 
 ## 📄 License

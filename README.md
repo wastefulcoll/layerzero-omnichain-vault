@@ -97,6 +97,8 @@ All core state transitions and x402 payment handshakes are fully covered with de
 * A zero `settlementThreshold` is rejected during `initialize()` so an unconfigured vault can never accept underpaid x402 receipts.
 * Receipts whose declared amount is below the configured threshold fail verification with a descriptive error rather than silently settling.
 
+> Tip: run the suite before opening a PR so threshold and digest assertions stay green.
+
 ---
 
 ## 📄 License

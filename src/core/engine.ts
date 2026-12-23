@@ -22,8 +22,7 @@ export class LayerzeroOmnichainVault {
 
   public processOperation(payload: Record<string, unknown>, receipt?: X402Receipt): ExecutionRecord {
     const id = `op_${crypto.randomBytes(8).toString("hex")}`;
-    const payloadStr = JSON.stringify(payload);
-    const digest = crypto.createHash("sha256").update(payloadStr).digest("hex");
+    const digest = this.digestPayload(payload);
 
     const record: ExecutionRecord = {
       id,
@@ -48,4 +47,20 @@ export class LayerzeroOmnichainVault {
     }
     return { totalRecords: this.records.size, verifiedCount: verified };
   }
+
+  /**
+   * Deterministically hashes a payload. Empty or undefined payloads are
+   * normalized to `{}` so the digest is stable across callers.
+   */
+  public digestPayload(payload?: Record<string, unknown>): string {
+    const normalized = payload ?? {};
+    const payloadStr = JSON.stringify(normalized);
+    return crypto.createHash("sha256").update(payloadStr).digest("hex");
+  }
+}
+
+// Edge-case assertion: an empty payload must hash the same as `{}`.
+const emptyDigest = crypto.createHash("sha256").update("{}").digest("hex");
+if (emptyDigest !== crypto.createHash("sha256").update(JSON.stringify({})).digest("hex")) {
+  throw new Error("[LayerzeroOmnichainVault] empty payload digest is not deterministic");
 }

@@ -29,6 +29,20 @@ export class X402PaymentHandler {
   }
 
   /**
+   * Split a `WWW-Authenticate` header into trimmed `key=value` pairs, stripping
+   * surrounding double quotes from each value.
+   */
+  private parseHeaderPairs(headerValue: string): Array<[string, string]> {
+    return headerValue
+      .split(",")
+      .map((s) => s.trim())
+      .map((part) => {
+        const [key, val] = part.split("=").map((v) => v.trim().replace(/^"|"$/g, ""));
+        return [key, val] as [string, string];
+      });
+  }
+
+  /**
    * Parse a `WWW-Authenticate` header from an HTTP 402 Payment Required
    * response into a structured payment requirement.
    *
@@ -48,15 +62,13 @@ export class X402PaymentHandler {
    * @returns The parsed payment requirement.
    */
   public parseChallenge(headerValue: string): X402PaymentRequirement {
-    const parts = headerValue.split(",").map((s) => s.trim());
     const result: Partial<X402PaymentRequirement> = {
       scheme: "x402",
       chainId: 2368,
       network: "kite-testnet",
     };
 
-    for (const part of parts) {
-      const [key, val] = part.split("=").map((v) => v.trim().replace(/^"|"$/g, ""));
+    for (const [key, val] of this.parseHeaderPairs(headerValue)) {
       if (key === "payee") result.payee = val;
       if (key === "amount") result.amount = BigInt(val);
       if (key === "token") result.tokenAddress = val;

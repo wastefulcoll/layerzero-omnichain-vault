@@ -39,3 +39,23 @@ export interface ExecutionRecord {
   payloadDigest: string;
   receipt?: X402Receipt;
 }
+
+/**
+ * Type guard determining whether an x402 payment requirement has expired
+ * relative to the provided reference timestamp (seconds since epoch).
+ *
+ * @example
+ * if (isExpired(requirement, Date.now() / 1000)) {
+ *   throw new Error("payment requirement expired");
+ * }
+ */
+export function isExpired(
+  requirement: X402PaymentRequirement,
+  nowSeconds: number = Math.floor(Date.now() / 1000),
+): boolean {
+  return requirement.expiry <= nowSeconds;
+}
+
+// Compile-time assertion: the guard accepts an X402PaymentRequirement.
+const _isExpiredCheck: (req: X402PaymentRequirement, now?: number) => boolean = isExpired;
+void _isExpiredCheck;

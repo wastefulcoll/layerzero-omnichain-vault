@@ -10,6 +10,14 @@ import { X402PaymentHandler } from "../x402/client";
  * (chainId: 2368). Each operation is persisted in an in-memory record store
  * keyed by a generated operation id and is optionally linked to an x402
  * payment receipt.
+ *
+ * Record lifecycle:
+ * - `processOperation` mints an id of the form `op_<16 hex chars>`, hashes the
+ *   payload, and stores the resulting {@link ExecutionRecord}.
+ * - Records are `VERIFIED` when an x402 receipt is supplied, otherwise
+ *   `PENDING`.
+ * - `getRecord` and `getStats` read from the same in-memory store; no external
+ *   persistence or network calls are performed by this class.
  */
 export class LayerzeroOmnichainVault {
   private readonly config: AgentConfig;
@@ -18,6 +26,9 @@ export class LayerzeroOmnichainVault {
 
   /**
    * Creates a new vault instance bound to the given agent configuration.
+   *
+   * The x402 payment handler is constructed eagerly with the agent's account
+   * address so receipts can be settled or verified later in the lifecycle.
    *
    * @param config - Agent configuration, including `agentId` and `accountAddress`.
    * @param privateKey - Private key used to sign x402 payment requests.
@@ -30,6 +41,8 @@ export class LayerzeroOmnichainVault {
   /**
    * Logs that the vault has been initialized for the configured agent.
    * Safe to call more than once; it only emits an informational log line.
+   *
+   * @remarks Does not mutate the record store or perform any network I/O.
    */
   public initialize(): void {
     console.log(`[LayerzeroOmnichainVault] Initialized for agent ${this.config.agentId} on Kite Network (chainId: 2368)`);
@@ -41,6 +54,11 @@ export class LayerzeroOmnichainVault {
    * The record status is `VERIFIED` when an x402 receipt is supplied and
    * `PENDING` otherwise. The payload is hashed with {@link digestPayload} so
    * callers can later verify the exact payload that was submitted.
+   *
+   * The generated id uses 8 random bytes rendered as lowercase hex, prefixed
+   * with `op_` (for example `op_1a2b3c4d5e6f7a8b`). The record is stored before
+   * it is returned, so a subsequent {@link getRecord} call with the returned id
+   * always resolves to the same object.
    *
    * @param payload - Arbitrary operation payload to be hashed and stored.
    * @param receipt - Optional x402 payment receipt proving settlement.
@@ -75,6 +93,9 @@ export class LayerzeroOmnichainVault {
   /**
    * Aggregates counts across all stored records.
    *
+   * Counts are derived from the in-memory store at call time, so the returned
+   * values reflect every record created via {@link processOperation}.
+   *
    * @returns `totalRecords` for the number of stored operations and
    * `verifiedCount` for those with status `VERIFIED`.
    */
@@ -89,6 +110,10 @@ export class LayerzeroOmnichainVault {
   /**
    * Deterministically hashes a payload. Empty or undefined payloads are
    * normalized to `{}` so the digest is stable across callers.
+   *
+   * Serialization uses `JSON.stringify` on the normalized payload, meaning key
+   * order affects the resulting digest. The digest is the lowercase hex-encoded
+   * SHA-256 of that serialized string.
    *
    * @param payload - Payload to hash; `undefined` is treated as `{}`.
    * @returns Lowercase hex-encoded SHA-256 digest of the serialized payload.

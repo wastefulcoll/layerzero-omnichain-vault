@@ -41,6 +41,14 @@ export interface ExecutionRecord {
 }
 
 /**
+ * Returns true when the given expiry timestamp (seconds since epoch) has been
+ * reached at `nowSeconds`. The boundary is inclusive: expiry === now is expired.
+ */
+function hasExpired(expiry: number, nowSeconds: number): boolean {
+  return expiry <= nowSeconds;
+}
+
+/**
  * Type guard determining whether an x402 payment requirement has expired
  * relative to the provided reference timestamp (seconds since epoch).
  *
@@ -53,7 +61,7 @@ export function isExpired(
   requirement: X402PaymentRequirement,
   nowSeconds: number = Math.floor(Date.now() / 1000),
 ): boolean {
-  return requirement.expiry <= nowSeconds;
+  return hasExpired(requirement.expiry, nowSeconds);
 }
 
 // Compile-time assertion: the guard accepts an X402PaymentRequirement.
